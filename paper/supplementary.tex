@@ -1,0 +1,57 @@
+\documentclass{article}
+\usepackage[english]{babel}
+\usepackage[a4paper,top=2cm,bottom=2cm,left=3cm,right=3cm]{geometry}
+\usepackage{graphicx}
+\usepackage{adjustbox}
+\usepackage[utf8]{inputenc}
+\usepackage{titlesec}
+
+% Supplementary figures numbered S1, S2, ...
+\renewcommand{\thefigure}{S\arabic{figure}}
+\renewcommand{\thetable}{S\arabic{table}}
+
+\title{Supplementary Material\\[4pt]
+\large Who gets flagged, and how well? Distributional incidence and governance of
+risk-based prioritisation in a publicly financed health system}
+\date{}
+
+\begin{document}
+\maketitle
+
+This Supplementary Material contains two figures referenced in the main text. They
+report, respectively, the case-capture behaviour of the prioritisation rule
+(Supplementary Figure~S1) and the method-sensitivity of case-level explanations on
+an illustrative set of flagged cases (Supplementary Figure~S2). Both are supporting
+evidence for claims established in the main text and are placed here to keep the main
+article within length; neither is required to follow the argument.
+
+\vspace{1em}
+
+\begin{figure}[ht]
+\centering
+\makebox[\textwidth][c]{\includegraphics[width=0.75\textwidth]{figures/fig_capture_curve.png}}%
+\caption{Case-capture curve: cumulative share of realised diabetes cases captured
+against the fraction of the population screened in descending order of predicted
+risk, male and female. At the operating points used in the main analysis (top 25\%
+for men, top 40\% for women) the priority segment captures 51\% of male and 82\% of
+female realised cases. This supports the choice of operating points reported in
+Section~3 of the main text.}
+\label{sfig:capture}
+\end{figure}
+
+\vspace{2em}
+
+\begin{figure}[ht]
+\centering
+\makebox[\textwidth][c]{\includegraphics[width=\textwidth]{figures/fig_robustness.png}}%
+\caption{Robustness of case-level explanations for the illustrative case set (20 per
+sex): pairwise consistency of the features implicated by different interpretability
+methods, by case (left) and the distribution of consistency scores by sex (right).
+Mean Jaccard overlap is 0.12 for men and 0.11 for women, ranging from 0 to 0.33.
+Weak and variable agreement indicates that an individual explanation is
+method-sensitive and should be reported with that caveat, as discussed in Section~5
+of the main text. This is an illustrative check, not a population-level estimate.}
+\label{sfig:robustness}
+\end{figure}
+
+\end{document}

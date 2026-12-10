@@ -67,3 +67,40 @@ python make_fairness_outputs.py
 ## License
 
 See `LICENSE`.
+
+---
+
+## Independent reproduction scripts (`analysis/reproduce_*.py`)
+
+These standalone scripts rebuild the headline results directly from the KNHANES
+SAS waves and the trained models in `models/`, without the notebooks. Run them from
+the repository root with the survey waves placed in `data/` (e.g.
+`data/hn20_all.sas7bdat` … `data/hn24_all.sas7bdat`):
+
+```bash
+python analysis/reproduce_01_prep.py          # rebuild the complete-case analytic table
+python analysis/reproduce_02_score_delong.py  # OOF scoring + DeLong tests by income
+python analysis/reproduce_03_sensitivity.py   # survey-weighted sensitivity analysis
+python analysis/reproduce_04_lpm_logit.py     # LPM vs logistic test of the flagging gap
+```
+
+They write their outputs to `results/tables/` (`delong_income.csv`,
+`sensitivity_weighted.csv`, `sensitivity_ratios.csv`, `lpm_logit.csv`).
+
+Reproduced values (from KNHANES 2020–2024):
+
+| Quantity | Value |
+|---|---|
+| Complete-case sample | 23,104 (retention 78.7%) |
+| Subgroup AUC, male Q1 / Q4 | 0.696 / 0.801 |
+| Subgroup AUC, female Q1 / Q4 | 0.700 / 0.844 |
+| DeLong Q1 vs Q4, male | ΔAUC −0.105, z = −6.44, p < 0.001 |
+| DeLong Q1 vs Q4, female | ΔAUC −0.144, z = −9.55, p < 0.001 |
+| Survey-weighted flagging ratio Q1/Q4 | male 2.95→3.08, female 3.75→4.01 |
+| Logistic OR (flagged, Q1 vs Q4) | male 4.58, female 12.14 (both p < 0.001) |
+
+## Manuscript source (`paper/`)
+
+`paper/` contains the LaTeX source of the manuscript (blinded version) and the
+supplementary material, with the bibliography and figures, so the paper can be
+rebuilt alongside the analysis.

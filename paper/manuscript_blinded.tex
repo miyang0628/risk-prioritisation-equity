@@ -1,0 +1,965 @@
+% Emerald submission layout
+% Compile: pdflatex -> bibtex -> pdflatex -> pdflatex
+%
+% NOTE ON BIBLIOGRAPHY: the Emerald sample template uses biblatex+biber.
+% biber/biblatex are unavailable in this build environment, so the
+% bibliography engine here is natbib + an author-date .bst (tfcad.bst),
+% which compiles with bibtex and reproduces the Emerald Harvard author-year
+% LOOK. Swap back to the biblatex block from the Emerald sample before final
+% submission if your own TeX install has biber. Visual style (structured
+% abstract, Roman-numeral tables, authblk, line numbers, cleveref) is kept.
+
+\documentclass{article}
+
+\usepackage[english]{babel}
+\usepackage[a4paper,top=2cm,bottom=2cm,left=3cm,right=3cm,marginparwidth=1.75cm]{geometry}
+
+\usepackage{amssymb}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{siunitx}
+\PassOptionsToPackage{hyphens}{url}\usepackage{hyperref}
+\usepackage{cleveref}
+\usepackage[utf8]{inputenc}
+\usepackage[right]{lineno}
+% csquotes removed: the Emerald sample loads it for biblatex, but this build
+% uses natbib + tfcad.bst, whose .bbl also defines \enquote (clash). Not needed here.
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{adjustbox}
+\usepackage{array}
+\usepackage{url}
+\usepackage{titlesec}
+\usepackage{authblk}
+\usepackage{xcolor}
+\renewcommand{\thetable}{\Roman{table}}
+
+% Emerald subsection style (medium italic, large)
+\titleformat{\subsection}
+  {\mdseries\itshape\large}
+  {\thesubsection}{1em}{}
+
+% Bibliography: natbib author-year (Emerald Harvard look), compiles with bibtex
+\usepackage{natbib}
+\bibpunct{(}{)}{;}{a}{}{,}
+\renewcommand{\thetable}{\Roman{table}}
+
+\crefformat{figure}{#2Figure~#1#3}
+\Crefformat{figure}{#2Figure~#1#3}
+\crefformat{table}{#2Table~#1#3}
+\Crefformat{table}{#2Table~#1#3}
+\crefformat{section}{#2Section~#1#3}
+\Crefformat{section}{#2Section~#1#3}
+
+%Front Matter -- BLINDED VERSION for double-blind peer review
+%Author names, affiliations, and corresponding-author details removed.
+\author{\textit{[Author details removed for double-blind review]}}
+
+\title{Who gets flagged, and how well? Distributional incidence and governance
+of risk-based prioritisation in a publicly financed health system}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\textbf{Purpose} -- This study examines how the benefits and burdens of
+algorithmic risk-based prioritisation are distributed across income groups in a
+publicly financed health system, and what a governance function must see before
+deployment to judge whether such a system can be used equitably. It addresses a gap
+whereby aggregate performance is monitored but distributional incidence is not.
+
+\textbf{Design/Methodology/Approach} -- A validated gradient-boosted classifier of
+prevalent diabetes status, fitted on 23{,}104 adults from the Korea National Health
+and Nutrition Examination Survey (2020--2024), is treated as a fixed instrument,
+and placement in a fixed top-fraction priority segment as the operational decision.
+Segment inclusion, realised prevalence, error rates, equalised odds, subgroup
+discrimination and calibration are measured by household-income quartile with
+bootstrap confidence intervals, and each system stage is mapped to the
+personal-information and AI-governance obligations a deploying organisation must
+satisfy.
+
+\textbf{Findings} -- Flagging is steeply uneven: the poorest income quartile is
+flagged 2.95--3.75 times as often as the richest, tracking higher observed
+prevalence. The same group is classified least reliably (income-quartile AUC 0.69
+versus 0.78 for men), and equalised odds is clearly violated. The two gradients run
+together, yet subgroup calibration holds throughout, locating the disparity in
+discrimination and error rates rather than miscalibration. A missing-data analysis
+shows the estimates are, if anything, conservative. Whether this is a net harm
+depends on what a flag triggers downstream, which cross-sectional data cannot
+settle.
+
+\textbf{Originality/Value} -- The study turns an abstract warning about
+informatics-driven inequality into auditable, pre-deployment numbers linked to
+specific governance obligations, giving policy-makers, oversight committees and
+regulators a concrete basis for weighing targeting efficiency against
+distributional equity.
+\\
+\\
+\textbf{Keywords:} health governance; algorithmic fairness; health equity; risk
+stratification; social determinants of health; health data protection
+\end{abstract}
+\linenumbers
+
+\section{Introduction}
+\label{sec:introduction}
+
+Machine-learning models increasingly allocate scarce attention in publicly
+financed health systems by scoring individual risk and prioritising the highest
+scorers for review or preventive engagement. Governance of these systems has
+concentrated on aggregate performance and on post-deployment monitoring
+\citep{Embi2021}, but a system can be accurate in aggregate and still allocate
+scrutiny and classification error unevenly across social groups. A central
+lesson of health informatics is that well-intentioned interventions can worsen
+inequality when their burdens fall unevenly
+\citep{Veinot2018,Sieck2021,Obermeyer2019}, and risk-stratification systems are
+especially exposed: they are trained on data that under-represent disadvantaged
+groups \citep{Gianfrancesco2018} and allocate attention by a score whose accuracy
+may itself vary by group \citep{Char2018,Panch2019}.
+
+The governance of clinical and population-health AI has, to date, been organised
+largely around two instruments. The first is aggregate predictive performance:
+discrimination, calibration and, increasingly, decision-analytic net benefit,
+reported for a model as a whole and monitored after deployment through the
+emerging practice of algorithmovigilance \citep{Embi2021,Topol2019}. The second
+is a growing body of principles and roadmaps for the responsible translation of
+machine learning into care \citep{Wiens2019,Vayena2018}. Both are necessary and
+neither is sufficient for the specific question a publicly financed system faces
+when it switches on a risk-based prioritisation rule, namely who, in the
+population it is accountable to, will be acted upon, and whether the rule's
+accuracy and its burdens fall evenly. Aggregate metrics are silent on
+distribution by construction, and principle-level roadmaps do not, by themselves,
+produce the per-stratum numbers an oversight body would need to answer the
+question for a specific candidate system.
+
+This governance gap matters most where it is least visible. Fairness in clinical
+prediction has been studied extensively as a property of models
+\citep{Rajkomar2018,Obermeyer2019,Chen2024}, and formal criteria such as
+equalised odds, demographic parity and calibration-within-groups are by now
+familiar \citep{Hardt2016}. A foundational and still under-appreciated result of
+that literature is that these criteria are mutually incompatible: except in the
+degenerate cases of a perfect classifier or equal base rates, no score can
+simultaneously satisfy calibration-within-groups and equal false-positive and
+false-negative rates across groups \citep{Kleinberg2017,Chouldechova2017}. This
+impossibility is not a technical curiosity; it is the precise reason that
+deploying a single score under a single operating rule in a population with an
+unequal disease burden forces a normative choice that no amount of model
+refinement can dissolve. What is comparatively under-examined is the governance
+consequence of combining a fair-seeming score with a fixed operating rule in a
+system with unequal disease burden: a top-$k$ prioritisation policy applied
+across groups with different base rates mechanically produces unequal error
+rates, and the group that carries the highest burden of disease may also be the
+group for which the score is least reliable. Whether that co-occurrence is benign
+or harmful is not a property of the model alone; it depends on what a flag
+triggers downstream and on who bears the resulting burden, which is a governance
+and policy question rather than a statistical one
+\citep{Kordzadeh2022,Vokinger2021}.
+
+This paper asks that governance question directly: when a risk-based
+prioritisation rule is applied in a publicly financed system, how are the
+benefits and burdens of being flagged distributed across income groups, and what
+must an oversight function see before deployment to decide whether the system can
+be used equitably? We answer it empirically for one national system, using income
+as the equity-relevant stratum because it is both a strong social determinant of
+diabetes and a protected concern of health-governance policy
+\citep{WHO2021,Veinot2018,Marmot2008}, and we then map the governance obligations
+that the answer engages under the EU and Korean personal-information and
+AI-governance regimes. The contribution is not a model. The classifier is a
+validated instrument we use as a measurement device; the contribution is the
+distributional and governance analysis built on top of it, and the argument that
+this analysis belongs inside the pre-deployment governance of any such system.
+
+The paper makes three connected contributions. First, it operationalises the
+abstract warning that health informatics can widen inequality into a small set of
+per-stratum numbers (segment inclusion, realised and within-segment prevalence,
+false-positive and false-negative rates, equalised-odds comparisons, subgroup
+discrimination and subgroup calibration) that can be produced before deployment
+from the same held-out predictions already used for aggregate validation. Second,
+it shows that in this system two equity-relevant gradients run together: the
+group flagged most is also the group scored least reliably, while subgroup
+calibration holds throughout, which localises the disparity in discrimination and
+error rates rather than in miscalibration and therefore points to different
+remedies. Third, it links each analysed stage of the system to a specific obligation under
+the EU and Korean personal-information and AI-governance regimes, turning a
+distributional finding into a governance artefact an oversight body can act on.
+The remainder of the paper is organised as follows. \Cref{sec:background} sets out
+the three literatures the analysis draws together; \cref{sec:method} describes the
+data, the prioritisation rule and the analytic choices; \cref{sec:distribution}
+reports the distributional incidence of flagging; \cref{sec:fairness} reports
+error-rate parity and subgroup reliability; \cref{sec:missing} treats the
+missing-data pattern as equity evidence; \cref{sec:governance} presents the
+governance mapping; and \cref{sec:discussion,sec:implications,sec:limitations,sec:conclusion}
+discuss the findings, their governance implications, the study's limitations and
+its conclusion.
+
+\section{Background: governance, fairness and the social determinants of risk}
+\label{sec:background}
+
+Three strands of prior work frame the analysis. First, the health-informatics
+literature has repeatedly warned that information technology can widen as well as
+narrow health inequalities, depending on whether its benefits and burdens reach
+groups evenly; this is the ``intervention-generated inequality'' thesis, which
+holds that interventions requiring engagement, literacy or access tend to favour
+the already-advantaged unless deliberately designed otherwise
+\citep{Veinot2018,Sieck2021}. The thesis sits within the broader social-determinants
+tradition, which establishes that the conditions in which people are born, grow,
+live and work produce a social gradient in disease that health systems can either
+narrow or reproduce \citep{Marmot2008,WHO2021}. Diabetes is a paradigmatic case of
+that gradient: in Korea and internationally, lower household income and lower
+educational attainment are consistently associated with higher diabetes prevalence
+\citep{Kim2014SES,Shin2019,Jeon2024}, so any system that allocates attention by
+predicted diabetes risk is, by construction, allocating along a social gradient.
+Risk-stratification systems are a sharp test of the intervention-generated-inequality
+thesis because they allocate a scarce good (professional attention) according
+to a computed score, and both the score's inputs and its accuracy can vary with
+social position \citep{Gianfrancesco2018,Char2018}.
+
+Second, the algorithmic-fairness literature has formalised what it means for such
+a score to treat groups equitably, and has shown that the common criteria are
+mutually incompatible when base rates differ \citep{Rajkomar2018,Obermeyer2019}.
+Three families of criterion recur: calibration-within-groups (a given score means
+the same probability of the outcome in every group), separation or equalised odds
+(equal false-positive and true-positive rates across groups, of which equality of
+opportunity is the one-sided form) \citep{Hardt2016}, and demographic parity
+(equal flagging rates across groups irrespective of outcome). The impossibility
+theorems establish that, when base rates differ, no score can satisfy calibration
+and equalised odds at once except in degenerate cases
+\citep{Kleinberg2017,Chouldechova2017}; a system can therefore be demonstrably
+``fair'' on one criterion and demonstrably ``unfair'' on another, and the choice
+of criterion is itself a value judgement rather than a technical default. The
+well-known case of a commercial care-management algorithm that under-served Black
+patients, because it used cost as a proxy for need, demonstrated the complementary
+point that a model can be accurate on its own terms and still allocate care
+inequitably once embedded in an operating rule \citep{Obermeyer2019}. Our analysis
+extends both strands from race to income and from a proxy-label problem to a
+base-rate-and-rule problem: the label here is defensible and the score is well
+calibrated within groups, yet the operating rule still produces unequal error
+rates, exactly the trade-off the impossibility results predict, now made
+numerical for a specific population and a specific operating point.
+
+Third, health-governance scholarship and the emerging regulatory instruments (the
+EU AI Act, the GDPR, and in Korea the Personal Information Protection Act, or PIPA,
+and the Framework Act on AI) increasingly require that automated
+decisions affecting individuals be documented, explainable and monitored, and
+that high-risk health applications undergo risk management and post-market
+surveillance \citep{Goodman2017,Vokinger2021,KoreaAIAct2025,EUAIAct2021}. The two
+regimes have converged in structure: the GDPR's Article~22 provisions on
+automated decision-making were the acknowledged model for PIPA's Article~37-2,
+introduced by the 2023 amendment, which grants data subjects a right to an
+explanation of, and in defined circumstances a right to refuse, fully automated
+decisions that significantly affect their rights \citep{Kim2024ADM}. What these
+provisions actually guarantee is contested: a prominent line of argument holds
+that the GDPR confers only a limited ``right to be informed'' about the logic of
+a system rather than a right to a case-specific explanation of an individual
+decision \citep{WachterExpl2017}, a debate the AI Act's Article~86 right to
+explanation of individual decisions partly answers. Reporting standards have moved
+in parallel: the TRIPOD+AI statement now sets out what a prediction-model study
+must disclose, including fairness and subgroup-performance reporting, for its
+results to be appraisable \citep{Collins2024TRIPOD}. These instruments create
+obligations but do not, by themselves, tell a deploying organisation what evidence
+to generate before authorising a specific system. Linking the distributional
+analysis to these obligations, as we do in \cref{sec:governance}, is a step toward
+operationalising them.
+
+\section{Setting and data}
+\label{sec:method}
+
+The analysis sits on top of a validated risk-scoring and decision pipeline whose
+stages are summarised in \cref{fig:framework}. The full pipeline runs from risk
+classification and probability calibration (stages~1--2), through the high-risk
+segmentation that defines the operational decision (stage~3) and a counterfactual
+recourse stage (stage~4), to a risk-communication stage and a
+validation-and-monitoring stage (stages~5--6), over a shared regulatory-governance
+layer. The scope of this paper is deliberately confined to stages~1--4 and
+the governance layer. Stages~1--3 generate the predictions and the operational
+flag that the distributional and fairness analysis interrogates; stage~4 supplies
+the recourse evidence used in the governance mapping (\cref{sec:governance}). The
+risk-communication and automated-validation stages (stages~5--6), which concern how
+a flag is explained to a clinician or patient and how model outputs are
+cross-checked, are the subject of a separate methodological paper and are shown in
+\cref{fig:framework} only to locate the present contribution within the wider
+system; no claim about them is made or tested here. The present paper is not about
+the construction of the pipeline either; it takes stages~1--4 as given, exactly
+as a deploying organisation would take a procured or approved system, and asks
+what their operation does, before deployment, to the distribution of benefit and
+burden across income groups, and what a governance function must see to judge it.
+
+\begin{figure}[ht]
+\centering
+\makebox[\textwidth][c]{\includegraphics[width=\textwidth]{figures/fig1_framework.png}}%
+\caption{The risk-scoring and decision pipeline within which this study sits, with
+each stage mapped to its governing EU and Korean instrument. This paper analyses
+stages~1--4 and the governance layer: the distributional and fairness analysis is
+built on the output of stages~1--3 (risk classification, calibration and high-risk
+segmentation) and the recourse evidence of stage~4. Stages~5--6
+(risk communication and automated validation) are reported separately and are shown
+only for context; no result concerning them is claimed here.}
+\label{fig:framework}
+\end{figure}
+
+\subsection{Data and the prioritisation rule}
+
+We use the Korea National Health and Nutrition Examination Survey (KNHANES,
+2020--2024), a nationally administered survey of the Korea Disease Control and
+Prevention Agency, restricted to adults aged $\geq 19$ years, giving 23{,}104
+complete-case observations (9{,}999 males, 13{,}105 females). Diabetes is defined
+on a prevalent, diagnosed-inclusive basis (HbA1c $\geq 6.5\%$, fasting plasma
+glucose $\geq 126$~mg/dL, physician diagnosis, or glucose-lowering treatment),
+consistent with standard clinical thresholds \citep{ADA2024}. The choice of a
+publicly administered national survey is deliberate: it mirrors the data a public
+programme would itself hold, and the governance questions it raises are those a
+public payer or a national screening programme would face. The base-rate
+structure of the population is itself strongly patterned: diabetes prevalence
+rises steeply with age and is higher in men at every age band
+(\cref{fig:prevalence}), and, as the distributional analysis below shows, it
+rises just as steeply as household income falls. This unequal base rate is not
+incidental to the analysis; it is the structural precondition that makes a single
+operating rule distributionally consequential.
+
+\begin{figure}[ht]
+\centering
+\makebox[\textwidth][c]{\includegraphics[width=0.78\textwidth]{figures/fig_prevalence_by_age_sex.png}}%
+\caption{Realised diabetes prevalence by age band and sex in the analysed sample.
+Prevalence rises steeply with age and is higher in men at every band, motivating
+the sex-stratified operating rule.}
+\label{fig:prevalence}
+\end{figure}
+
+A validated sex-stratified gradient-boosted classifier provides the predicted risk
+used throughout. On an 80/20 held-out test split its discrimination was AUC 0.772
+for men and 0.821 for women, and it is well calibrated in both sexes after Platt
+scaling. The distributional analysis that follows does not use a single held-out
+split: to use every record while avoiding leakage, it operates on leak-free
+five-fold out-of-fold calibrated predictions for the full sample, whose
+discrimination is close to the held-out figures (out-of-fold AUC 0.775 men, 0.809
+women). The two estimates differ only by the sampling variability of a single split
+versus a cross-validated average (marginally higher for men and lower for women),
+and the difference is immaterial to the distributional findings, which depend on the
+rank ordering of predicted risk within each income stratum rather than on the
+absolute AUC. The classifier's development (algorithm selection, tuning and
+calibration) is reported in full in \cref{sec:appendix}; here it is treated as a
+fixed, validated instrument, exactly as a deploying organisation would treat a
+procured or approved model. Discrimination and calibration follow the reporting
+expectations now codified for prediction-model studies
+\citep{Collins2024TRIPOD,Steyerberg2019}, and the operating rule was chosen with
+reference to the decision-analytic value of the score rather than discrimination
+alone.
+
+We define the priority segment as the top fraction of predicted risk with
+cumulative lift $\geq 2$ (top 25\% for men, top 40\% for women) and treat
+placement in it as the operational positive decision. The lift threshold is the
+point at which the segment still contains at least twice the population base rate
+of realised cases (\cref{fig:lift}), and at these operating points the segment
+captures a large share of all realised cases, 51\% of male and 82\% of female
+cases, for the bounded fraction screened (case-capture curve, Supplementary
+Figure~S1). Decision-curve analysis confirms that using the score to prioritise
+yields positive net benefit across the range of threshold probabilities a screening
+programme would plausibly adopt, relative to the default strategies of screening
+everyone or no one \citep{Vickers2006}. This fixed top-$k$ rule is the standard shape of a real
+prioritisation policy, in which a programme can review only a bounded fraction of
+a population and must choose where to draw the line; its distributional
+consequences, not its aggregate efficiency, are the subject of what follows.
+
+\begin{figure}[ht]
+\centering
+\makebox[\textwidth][c]{\includegraphics[width=\textwidth]{figures/fig_lift_male_female.png}}%
+\caption{Cumulative lift by top fraction of predicted risk, male (left) and female
+(right). The priority segment is the largest top fraction whose cumulative lift
+remains $\geq 2$ (dashed line): the top 25\% for men and top 40\% for women.}
+\label{fig:lift}
+\end{figure}
+
+\subsection{Equity stratum and analytic choices}
+
+Household income quartile is the equity-relevant stratum. Income is a strong and
+policy-salient social determinant of diabetes risk in Korea and internationally
+\citep{Kim2014SES,Shin2019,Jeon2024,Marmot2008}, and it is the axis along which a
+publicly financed programme is most often held to account for equity
+\citep{WHO2021,Veinot2018}. Household income is recorded in the survey as an
+equivalised quartile, which we use directly; we do not attempt to separate income
+from its correlates (age, education, region) because the governance question is
+about the incidence of flagging on the income strata a programme is accountable
+to, not about the causal effect of income net of other factors. We report, by
+income quartile: the share of each quartile placed in the priority segment;
+realised diabetes prevalence; within-segment prevalence; false-positive and
+false-negative rates; equalised-odds comparisons; subgroup discrimination (AUC)
+with bootstrap confidence intervals; and subgroup calibration. Subgroup false-positive and false-negative rates and subgroup AUCs are reported
+with 2{,}000-sample nonparametric bootstrap confidence intervals, resampled within
+each sex-by-income cell (case-resampling, percentile method, seed 42). The
+Q1-versus-Q4 difference in segment inclusion is tested in a linear-probability
+model of the flag indicator on income-quartile dummies, unadjusted, with HC1
+heteroskedasticity-consistent standard errors. The two
+uncertainty summaries we report for subgroup AUC play different roles: the bootstrap
+confidence interval quantifies the sampling uncertainty of each quartile's AUC taken
+on its own, whereas the significance of the difference in discrimination
+between quartiles is tested directly with the DeLong test for the difference between
+two areas under ROC curves \citep{DeLong1988}, applied to the independent income
+subgroups rather than inferred from overlap of the bootstrap intervals, which is a
+conservative proxy. Calibration is assessed both overall, after Platt scaling
+(\cref{fig:calibration}), and within each income quartile (\cref{fig:reliability}),
+using the expected calibration error (ECE) with ten equal-width bins. Full
+classifier-development details, predictors, algorithm comparison, tuning, the
+train/test split and the calibration procedure, are given in
+\cref{sec:appendix} so that the instrument can be appraised against current
+prediction-model reporting standards \citep{Collins2024TRIPOD}. Analyses are unweighted and complete-case;
+\cref{sec:missing} shows how this design bears on the findings and why it makes the
+reported disparities conservative rather than inflated.
+
+\begin{figure}[ht]
+\centering
+\makebox[\textwidth][c]{\includegraphics[width=\textwidth]{figures/fig_calibration_male_female.png}}%
+\caption{Overall reliability (calibration) curves before and after Platt scaling,
+male (left) and female (right). Platt-scaled predicted probabilities track observed
+frequencies closely, establishing that the instrument is well calibrated at the
+population level before the within-group analysis of \cref{fig:reliability}.}
+\label{fig:calibration}
+\end{figure}
+
+\section{Distributional incidence of risk-based prioritisation}
+\label{sec:distribution}
+
+Because realised risk is unequally distributed across income, so is the
+prioritisation that targets it (\cref{tab:distribution}). The incidence is
+steeply uneven: among men, 45.5\% of the lowest-income quartile is flagged
+against 15.4\% of the highest (a 30.1~pp gap, 2.95 times the rate), and among
+women 75.3\% against 20.1\% (55.2~pp, 3.75 times). This gradient tracks higher
+observed prevalence in poorer strata (male prevalence 26.5\% in Q1 versus 15.1\%
+in Q4), and within the flagged group realised prevalence is roughly constant
+across income quartiles, so the flag is about equally justified by realised
+status wherever it is raised. As a matter of description, the targeting is
+accurate: the model does not mislabel the poor.
+
+\begin{table}[ht]
+\centering
+\caption{Distributional incidence of risk-based prioritisation, by
+household-income quartile.}
+\adjustbox{max width=\textwidth}{\begin{tabular}{lcccccc} \toprule
+ & \multicolumn{2}{c}{Segment inclusion} & \multicolumn{2}{c}{Realised prev.}
+ & \multicolumn{2}{c}{Within-segment prev.} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+Household income & Male & Female & Male & Female & Male & Female \\ \midrule
+Q1 (lowest)  & 45.5\% & 75.3\% & 26.5\% & 24.7\% & 37.5\% & 31.0\% \\
+Q2           & 31.1\% & 47.0\% & 21.5\% & 14.6\% & 40.8\% & 25.3\% \\
+Q3           & 18.6\% & 28.4\% & 17.1\% & 10.4\% & 38.5\% & 27.0\% \\
+Q4 (highest) & 15.4\% & 20.1\% & 15.1\% & 7.6\%  & 38.9\% & 25.1\% \\ \midrule
+Q1$-$Q4 gap (pp) & $+30.1$ & $+55.2$ & $+11.4$ & $+17.1$ & $-1.4$ & $+5.9$ \\
+Ratio Q1/Q4      & 2.95  & 3.75   & 1.75   & 3.25   & 0.96   & 1.24  \\ \bottomrule
+\end{tabular}}
+\par\vspace{2pt}\footnotesize Segment inclusion = share of the income quartile in
+the priority segment. The Q1-versus-Q4 inclusion gap is significant at $p<0.001$
+for both sexes under a linear-probability model with HC1 standard errors, and the
+same conclusion holds under logistic regression (odds of being flagged for Q1
+relative to Q4: odds ratio 4.58 for men and 12.14 for women, both $p<0.001$).
+\label{tab:distribution}
+\end{table}
+
+\section{Error-rate parity and subgroup reliability}
+\label{sec:fairness}
+
+Taking placement in the priority segment as the positive decision, we report, by
+household-income quartile, the false-positive rate (FPR), the false-negative rate
+(FNR) and the subgroup AUC with bootstrap confidence intervals
+(\cref{tab:fairness}). The error profile is strongly unequal across income. Among
+men, the FPR rises from 0.111 in the richest quartile to 0.387 in the poorest,
+while the FNR falls from 0.603 to 0.356; among women the FPR gap is larger still
+(0.163 to 0.691). Equalised odds (equal FPR and equal TPR across groups) is
+therefore clearly violated in both sexes: the poorest are far more likely to be
+flagged when non-diabetic and less likely to be missed when diabetic. Subgroup
+AUC confirms the discrimination gap is not sampling noise. A DeLong test for two
+independent areas under correlated ROC curves \citep{DeLong1988} rejects equality
+of Q1 and Q4 subgroup discrimination in both sexes: for men the AUC falls by 0.105
+from Q4 to Q1 ($z=-6.44$, $p<0.001$) and for women by 0.144 ($z=-9.55$,
+$p<0.001$). The gap is monotonic and significant at each step down the income
+distribution for women, and for men at every step except Q3-to-Q4; the lowest-income
+quartile is the clear outlier in both sexes.
+
+These gaps must be read against the operating rule, not as evidence that the
+model unfairly over-flags the poor. Because the priority segment is a fixed
+top-$k$ fraction of predicted risk and the poorest quartile has a higher base
+rate, more of that quartile falls above the cut; a higher FPR there is in part a
+mechanical consequence of applying one threshold to groups with different
+prevalence, compounded by weaker discrimination. A single threshold does not
+equalise error rates across income; group-specific thresholds would trade this
+off against equal treatment, a policy choice we return to in
+\cref{sec:discussion}.
+
+\begin{table}[ht]
+\centering
+\caption{Error-rate parity and discrimination by household-income quartile
+(positive decision = priority-segment flag).}
+\adjustbox{max width=\textwidth}{\begin{tabular}{llcccccc} \toprule
+Sex & Income & $n$ & Flag & TPR & FPR [95\% CI] & FNR & AUC [95\% CI] \\ \midrule
+Male & Q1 (lowest) & 1685 & 0.455 & 0.644 & 0.387 [0.360, 0.414] & 0.356 & 0.696 [0.671, 0.722] \\
+ & Q2 & 2297 & 0.311 & 0.590 & 0.234 [0.215, 0.254] & 0.410 & 0.764 [0.743, 0.784] \\
+ & Q3 & 2849 & 0.186 & 0.420 & 0.138 [0.125, 0.152] & 0.580 & 0.781 [0.762, 0.801] \\
+ & Q4 (highest) & 3168 & 0.154 & 0.397 & 0.111 [0.100, 0.124] & 0.603 & 0.801 [0.784, 0.819] \\ \midrule
+Female & Q1 (lowest) & 2594 & 0.753 & 0.944 & 0.691 [0.672, 0.711] & 0.056 & 0.700 [0.678, 0.721] \\
+ & Q2 & 3254 & 0.470 & 0.819 & 0.411 [0.394, 0.430] & 0.181 & 0.764 [0.744, 0.784] \\
+ & Q3 & 3575 & 0.284 & 0.739 & 0.232 [0.217, 0.246] & 0.261 & 0.837 [0.820, 0.854] \\
+ & Q4 (highest) & 3682 & 0.201 & 0.662 & 0.163 [0.151, 0.176] & 0.338 & 0.844 [0.823, 0.863] \\ \bottomrule
+\end{tabular}}
+\par\vspace{2pt}\footnotesize TPR $=1-$FNR. Equalised odds requires equal TPR and
+equal FPR across groups. Confidence intervals are 2{,}000-sample nonparametric
+bootstrap. Subgroup AUCs are computed on the leak-free out-of-fold calibrated
+scores used throughout the distributional analysis (see \cref{sec:appendix}).
+\label{tab:fairness}
+\end{table}
+
+Reliability curves by income quartile (\cref{fig:reliability}) show that, despite
+these discrimination and error-rate gaps, predicted probabilities remain close to
+observed frequencies within every quartile: the subgroup Expected Calibration
+Error stays small throughout (male 0.013--0.028, female 0.006--0.017). The
+disparity is thus located in unequal error rates and discrimination, not in
+miscalibration, a distinction that matters for governance, because the three
+call for different mitigations.
+
+The pattern is not an artefact of a single modelling choice. The discrimination
+gap is established by the DeLong test above rather than by a point estimate, and
+the within-group calibration finding holds for every quartile. A separate
+consistency check on an illustrative set of flagged cases (20 per sex) is
+governance-relevant in its own right. Comparing the features implicated by the two
+interpretability methods used downstream (the top-three SHAP attributions and the
+features a counterfactual search actually changes) for the same cases shows only
+weak agreement (mean Jaccard overlap 0.12 for men and 0.11 for women, ranging from 0
+to 0.33; Supplementary Figure~S2). This illustrative check is not a population-level
+estimate, but it means the explanation offered to a flagged person can be sensitive
+to method choice and should be reported with that caveat rather than presented as a
+single authoritative account. This bears directly on the explanation rights
+discussed in \cref{sec:governance,sec:implications}.
+
+\begin{figure}[ht]
+\centering
+\makebox[\textwidth][c]{\includegraphics[width=\textwidth]{figures/fig_reliability_by_income.png}}%
+\caption{Reliability (calibration) curves by household-income quartile, male
+(left) and female (right). Predicted probabilities track observed frequencies
+within every quartile despite the discrimination and error-rate gaps in
+\cref{tab:fairness}, locating the disparity in error rates rather than
+calibration.}
+\label{fig:reliability}
+\end{figure}
+
+\section{Missing data as equity evidence}
+\label{sec:missing}
+
+The complete-case design is itself patterned by income. Listwise deletion
+removed 6{,}243 of 29{,}347 adult records (21.3\%); among adults with observed
+income the drop rate was 25.8\% in the lowest quartile against 20.0\% in the
+highest (relative risk 1.29), so the analysed sample under-represents the poorest
+quartile (18.5\% of retained records versus 23.9\% of dropped records). Dropped
+low-income records also had high diabetes prevalence (28.9\% in the lowest
+quartile). Both facts imply that complete-case analysis, if anything,
+understates the concentration of disease and flagging in low-income
+strata; the disparities reported above are therefore conservative.
+
+A survey-weighted sensitivity analysis confirms that the income gradient is not an
+artefact of the unweighted complete-case design. Re-estimating segment inclusion
+and prevalence with the official KNHANES interview-and-examination weights leaves
+the gradient intact and, if anything, slightly steeper: the Q1-to-Q4 flagging ratio
+rises from 2.95 to 3.08 for men and from 3.75 to 4.01 for women, and the prevalence
+ratio is essentially unchanged (men 1.75 to 1.76, women 3.25 to 3.40). Weighting
+lowers the absolute flagging and prevalence levels in every quartile, as expected
+when the complete-case sample over-represents the better-off, but it does not
+attenuate the relative disparity between the poorest and richest quartiles. A fully
+principled treatment, multiple imputation under an explicit missingness model
+together with the survey design, remains a priority for a deploying programme's
+own audit, but the direction and magnitude of the reported disparities are robust
+to the two most obvious objections to the design.
+
+\section{Governance mapping}
+\label{sec:governance}
+
+Each stage of the system engages a specific personal-information or
+AI-governance obligation over the life-cycle of the information processed
+(\cref{tab:regmapping}). The mapping is a structured governance analysis: it
+identifies where a stage can supply evidence towards an obligation, not whether a
+deployed system complies.
+
+The logic of the mapping is to pair each identifiable risk of the system with the
+pipeline stage and the control that bears on it (\cref{fig:riskcontrol}). Model
+risk (errors introduced in development, implementation or use) is addressed by
+algorithm selection with discrimination testing, by calibration with bootstrap
+confidence intervals, and by cross-model consistency checks. Interpretability
+risk (opaque, non-explainable decisions) is addressed by a counterfactual
+recourse stage, which computes, for each flagged non-diabetic individual, the
+smallest feasible change in modifiable inputs that would move them below the
+threshold (\cref{fig:counterfactual}); this both supplies a concrete,
+actionable explanation and engages the explanation and contestation rights
+discussed below. Regulatory-compliance risk is addressed by the governance mapping
+itself, together with on-premise processing and documented disclaimers. Crucially,
+the distributional-equity risk that is this paper's subject cuts across all of
+these controls rather than being confined to any one of them: it is surfaced only
+by the subgroup and incidence analyses of \cref{sec:distribution,sec:fairness},
+which is precisely why it is invisible to a governance process that audits each
+stage in isolation.
+
+\begin{figure}[ht]
+\centering
+\makebox[\textwidth][c]{\includegraphics[width=\textwidth]{figures/fig_risk_control.png}}%
+\caption{Risks of the system paired with the mitigating control and pipeline stage
+that addresses each. Model, interpretability and regulatory-compliance risks map to
+specific stage-level controls; distributional (equity) risk cuts across all
+controls and is surfaced only by the subgroup and incidence analyses, not by any
+single stage.}
+\label{fig:riskcontrol}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\makebox[\textwidth][c]{\includegraphics[width=\textwidth]{figures/fig_counterfactual_distribution.png}}%
+\caption{Counterfactual recourse for an illustrative set of flagged non-diabetic
+individuals (20 per sex): original versus best counterfactual risk probability
+(left) and the distribution of achievable risk reduction (right). Mean achievable
+reduction is 0.08 (men) and 0.06 (women) in absolute predicted risk. The recourse
+stage supplies the actionable explanation that the EU and Korean regimes attach to
+automated decisions, and these modest reductions are themselves governance-relevant
+evidence about what a flag can realistically offer a flagged person.}
+\label{fig:counterfactual}
+\end{figure}
+
+\begin{table}[ht]
+\centering
+\caption{Information-governance mapping of system components.}
+\adjustbox{max width=\textwidth}{\begin{tabular}{p{4.2cm}p{5.2cm}p{5.2cm}} \toprule
+Component & EU (GDPR / AI Act) & Korea (PIPA / AI Act) \\ \midrule
+Risk scoring
+  & GDPR Arts.~5, 9 (health data); AI Act Arts.~9, 10, 13 and medical-device
+    rules where it informs clinical care (high-risk)
+  & PIPA Art.~23 (sensitive information); Framework Act on AI: high-impact
+    duties \\[3pt]
+Sex-stratified design \&
+  distributional incidence
+  & GDPR Art.~9; fairness principle (Art.~5(1)(a)); AI Act Art.~27 (fundamental-rights
+    impact assessment)
+  & PIPA fairness and purpose-limitation duties \\[3pt]
+Counterfactual / recourse
+  & GDPR Art.~22(3), Recital~71; AI Act Art.~86 (explanation of individual
+    decisions)
+  & PIPA Art.~37-2 (refusal of, or explanation for, automated decisions) \\[3pt]
+Monitoring and re-audit
+  & AI Act Art.~17 (quality management); Art.~72 (post-market monitoring)
+  & Framework Act on AI: validation and monitoring expectations \\[3pt]
+Data residency / transfer
+  & GDPR Arts.~44--49 (transfer restrictions)
+  & PIPA Art.~28-8 (cross-border transfer) \\ \bottomrule
+\end{tabular}}
+\par\vspace{2pt}\footnotesize Application dates: GDPR, 25 May 2018; AI Act
+\citep{EUAIAct2021} transparency obligations (Art.~50), 2 Aug 2026, and high-risk
+obligations (Art.~6(1)), 2 Aug 2027; PIPA Art.~28-8, 15 Sep 2023, and Art.~37-2,
+15 Mar 2024 \citep{Kim2024ADM}; Framework Act on AI, 22 Jan 2026
+\citep{KoreaAIAct2025}. GDPR Art.~22 was the acknowledged model for PIPA
+Art.~37-2, though the scope of the resulting explanation right is contested
+\citep{WachterExpl2017}. The mapping does not establish legal compliance.
+\label{tab:regmapping}
+\end{table}
+
+\section{Discussion}
+\label{sec:discussion}
+
+\subsection{Two gradients that run together}
+
+The efficiency gain of risk-based prioritisation is not distribution-neutral.
+Lower-income individuals are flagged roughly three to four times as often as the
+richest, tracking higher observed prevalence, so the targeting is accurate; yet
+they are also classified less accurately. These two gradients run together, and
+whether their co-occurrence is a net harm turns on what a flag sets in motion,
+which cross-sectional data cannot settle. If a flag leads to earlier engagement
+and care, more frequent flagging of higher-prevalence groups is appropriate
+targeting and the accuracy gap is the actionable concern; if a flag instead
+attaches additional scrutiny, cost or stigma, the same group bears both that
+burden and the larger share of classification error, the adverse case usually
+invoked when informatics is said to widen inequality
+\citep{Obermeyer2019,Veinot2018,Sieck2021}. A governance function must therefore
+monitor subgroup accuracy and the downstream burden of being flagged, not only
+aggregate performance. This is a direct, measurable instance of the
+intervention-generated-inequality mechanism: the system is efficient in
+aggregate, but its efficiency is purchased partly by concentrating both scrutiny
+and error on the group least able to absorb a mistaken flag.
+
+\subsection{A systems-thinking reading}
+
+Read through a systems lens, the finding is not a defect of the model but a
+property of the socio-technical system in which it sits. The score, the operating
+rule, the base-rate structure of the population and the downstream pathway are
+four coupled components, and the distributional outcome is a product of their
+interaction rather than of any one of them. This has a governance implication:
+responsibility for the outcome cannot be located in the model-development step
+alone, where most existing assurance effort concentrates
+\citep{Wiens2019,Topol2019}. The operating rule is chosen by the deploying
+programme, the base-rate structure is a feature of the population the programme
+serves, and the downstream consequence of a flag is designed by the programme's
+care pathway. A governance process that audits only the model will therefore miss
+the stage at which the distributional outcome is actually determined. The
+practical corollary is that pre-deployment review must examine the model and the
+rule and the pathway together, and must do so with the specific population's
+base-rate structure in view.
+
+\subsection{The operating-rule choice as a governance decision}
+
+The error-rate gaps pose an explicit operating choice. A single risk threshold
+leaves them in place; group-specific thresholds could equalise false-positive or
+false-negative rates but only by treating individuals differently by income and
+by moving some higher-risk people out of review, a trade-off between error-rate
+parity and equal treatment that belongs to the deploying programme and its
+regulator, not to the model developer \citep{Rajkomar2018,Kordzadeh2022}. Because
+the common fairness criteria are mutually incompatible when base rates differ
+\citep{Kleinberg2017,Chouldechova2017}, there is no threshold that satisfies all of
+them simultaneously; this is not a limitation of the particular instrument studied
+here but a structural feature of any score applied across groups with different
+prevalence. The system studied is well calibrated within every income quartile,
+which under the impossibility results is exactly why its error rates cannot also be
+equalised across those quartiles under a single threshold. The choice between
+accepting the resulting error-rate gap, recalibrating the operating point, or
+adopting group-specific thresholds is therefore irreducibly normative and should be
+made, and documented, by an accountable governance body rather than settled
+implicitly by an engineering default.
+
+It is worth being explicit about an asymmetry in our own design, because it
+illustrates that the question is normative rather than technical. We apply
+sex-specific operating points (the top 25\% for men and 40\% for women) without
+treating this as a fairness problem, yet we flag income-specific thresholds as
+contested. The difference is not statistical (both stratify a single rule by a
+group attribute) but governance-relevant. Sex-stratification here reflects a
+well-established biological difference in diabetes base rate and is applied to
+equalise the clinical meaning of the flag across sexes, not to allocate a scarce
+good differently by social position; income, by contrast, is a modifiable social
+determinant along which the health system is held accountable for equity, so moving
+a threshold by income redistributes scrutiny along the very axis of disadvantage the
+governance regime exists to protect \citep{Marmot2008,Veinot2018}. Whether that
+redistribution is justified (to equalise error rates for the worst-served group) or
+objectionable as differential treatment by income is exactly the normative
+judgement that belongs to the accountable body, and naming the asymmetry is part of
+making the judgement visible rather than smuggling it into an engineering default.
+The analysis in this paper is designed to make that choice explicit and informed: it
+shows what a single threshold does to each quartile, and what a group-specific
+threshold would have to trade away.
+
+\subsection{Comparability and transfer}
+
+Although the numbers are specific to one national system, the governance pattern
+is general. Any publicly financed programme that applies a fixed-capacity
+prioritisation rule to a population with an unequal disease burden will encounter
+the same structure: steeper flagging of the higher-burden group, mechanically
+unequal error rates, and a discrimination gap wherever data on the disadvantaged
+group are sparser \citep{Gianfrancesco2018,Char2018}. The equity-relevant stratum
+will differ by jurisdiction (income here, but elsewhere race, rurality,
+insurance status or migration background), and the governance task is to identify
+the locally salient strata and run the same distributional and error-rate
+readouts across them before deployment. The regulatory obligations will likewise
+differ, but the EU and Korean instruments mapped in \cref{tab:regmapping} are
+broadly representative of the direction of travel, and the mapping method
+transfers even where the specific articles do not.
+
+\section{Implications for governance and policy}
+\label{sec:implications}
+
+Four implications follow for the governance of risk-stratification systems in
+publicly financed health care.
+
+First, make distributional incidence a standing pre-deployment artefact.
+The per-stratum flagging, error-rate and discrimination numbers reported here are
+not exotic; they can be produced for any candidate system from the same held-out
+predictions used for aggregate validation, and they answer the question an
+oversight body actually faces. We argue they should be a required part of a
+pre-deployment safety case, alongside the aggregate metrics that are already
+expected \citep{Embi2021,Vokinger2021,Collins2024TRIPOD}. \Cref{fig:auditflow}
+places the analysis within an auditable workflow: the reliability, prioritisation-utility,
+distributional-incidence, recourse and governance-mapping stages assemble into an
+inspectable audit dossier that an accountable oversight body authorises, conditions
+or rejects, after which the system passes to post-deployment algorithmovigilance
+with a scheduled re-audit loop. The distributional-incidence stage is the core
+addition beyond existing reporting-and-appraisal standards such as TRIPOD and
+risk-of-bias tools \citep{Collins2024TRIPOD}: those standards make a model's
+development and aggregate performance inspectable, but they do not require the
+per-stratum incidence readout that makes the distributional outcome visible to the
+body making the deployment decision.
+
+\begin{figure}[ht]
+\centering
+\makebox[\textwidth][c]{\includegraphics[width=\textwidth]{figures/fig_audit_workflow.png}}%
+\caption{The distributional analysis situated within an auditable pre-deployment
+workflow and its hand-off to post-deployment algorithmovigilance. Stages~1--5
+assemble into an inspectable audit dossier that an accountable oversight body
+authorises, conditions or rejects; distributional incidence (stage~3) is the core
+addition beyond existing reporting standards, and a re-audit loop returns the system
+for review under change control.}
+\label{fig:auditflow}
+\end{figure}
+
+Second, separate the three disparities, because they call for different
+remedies. The system studied here is well calibrated within every income
+quartile but discriminates less well and produces unequal error rates in the
+poorest. Miscalibration would call for recalibration; a discrimination gap calls
+for better data or features for the disadvantaged group; an error-rate gap under
+a single threshold calls for a policy decision about thresholds. Collapsing these
+into a single ``fairness'' verdict obscures which lever a governance body should
+pull.
+
+Third, treat the individual's position in the system as a matter of rights,
+not only of accuracy. Where a flag triggers an automated or semi-automated
+decision about a person, the EU and Korean regimes attach rights to explanation
+and, in some cases, to contest the decision \citep{Goodman2017,KoreaAIAct2025,Kim2024ADM}.
+A person-centred governance process should ensure that those flagged, who are
+disproportionately the poorest, can understand why and can seek review,
+rather than receiving scrutiny they cannot interrogate. Designing for this is a
+governance requirement, not an optional courtesy. In the Korean setting the
+accountable body is concrete rather than hypothetical: depending on the deploying
+programme, the Personal Information Protection Commission oversees the automated-decision
+rights under PIPA Article~37-2, the Ministry of Food and Drug Safety governs the
+device pathway where the score informs clinical care, and a national health-insurance
+or screening programme would carry the operating-rule choice through its own review
+board. Naming which body owns each decision is itself part of the governance task.
+
+Fourth, close the evidence loop with downstream outcomes. Our data can
+show who is flagged and how reliably, but not what a flag ultimately does to a
+person's care or burden. A programme that deploys such a system should instrument
+the downstream pathway so that the benefit or burden of being flagged can itself
+be measured by group, turning the pre-deployment readout into an ongoing,
+outcome-aware audit under algorithmovigilance \citep{Embi2021}.
+
+\section{Limitations}
+\label{sec:limitations}
+
+Several limitations qualify these findings. The data are cross-sectional and the
+outcome is prevalent, diagnosed-inclusive diabetes, so the analysis characterises
+present status rather than predicting incidence, and it cannot observe the
+downstream consequences of a flag. Analyses are unweighted and complete-case;
+although \cref{sec:missing} shows that the missingness pattern makes the reported
+disparities conservative, a fully principled treatment would use multiple
+imputation and survey weights. The evidence comes from one country, so the
+magnitudes are not transportable even though the governance pattern is. The analysis
+is deliberately confined to the scoring, segmentation and recourse stages and their
+governance; the risk-communication and automated-validation stages of the wider
+pipeline (\cref{fig:framework}, stages~5--6) are outside its scope and are not
+evaluated here. Finally, the equity analysis is observational: we do not measure the
+realised benefit or burden of being flagged, and a complete fairness-and-burden
+audit would require prospective, outcome-linked data.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+Risk-based prioritisation in a publicly financed health system concentrates both
+targeting and classification error on the poorest, who are flagged most and scored
+least reliably; whether that concentration is experienced as benefit or as burden
+depends on what a flag triggers downstream, which this cross-sectional analysis
+cannot observe. By making flagging incidence, error-rate parity and subgroup
+reliability measurable before deployment, and by linking each system stage to its
+governance obligation, this study gives oversight bodies and regulators a
+concrete, reusable basis for deciding whether, and for whom, such systems can be
+deployed equitably. The governance task is not to certify a single rule as fair
+but to make its distributional consequences visible and attributable, and to
+locate accountability for the operating choice.
+
+\hfill
+
+\textit{Acknowledgments} \\None.\\
+
+\textit{Funding:} \\This research received no specific grant from any funding
+agency in the public, commercial or not-for-profit sectors.\\
+
+\textit{Ethics:} \\This study analyses the Korea National Health and Nutrition
+Examination Survey (KNHANES), a publicly available, de-identified national survey
+dataset released by the Korea Disease Control and Prevention Agency; secondary
+analysis of this public dataset did not require additional institutional ethics
+approval.\\
+
+\textit{Data availability:} \\KNHANES data are publicly available from the Korea
+Disease Control and Prevention Agency. Analysis code is available in an anonymised
+repository for peer review (URL supplied on submission; the citable repository link
+will be added on acceptance).\\
+
+\textit{Disclosure statement:} \\No potential conflict of interest is reported by
+the authors.
+
+\appendix
+\section{Classifier development and reporting}
+\label{sec:appendix}
+
+This appendix reports the development of the risk classifier used as a fixed
+instrument in the main analysis in full, so that the instrument can be appraised
+against current prediction-model reporting standards
+\citep{Collins2024TRIPOD,Steyerberg2019} without reference to any other document.
+The classifier is a measurement device here, not a contribution of this paper; the
+details below, together with the code and trained models in the repository cited
+under Data availability, are a complete and self-contained account of how the scores
+used throughout were produced.
+
+Data and outcome. The analytic sample is the complete-case KNHANES
+2020--2024 adult ($\geq 19$~years) dataset described in \cref{sec:method}: 29{,}347
+adults before listwise deletion and 23{,}104 after (9{,}999 men, 13{,}105 women).
+The outcome is prevalent, diagnosed-inclusive diabetes, coded~1 if any of HbA1c
+$\geq 6.5\%$, fasting plasma glucose $\geq 126$~mg/dL, physician diagnosis, current
+glucose-lowering medication or insulin, or the survey's HbA1c-based diabetes status
+\citep{ADA2024}.
+
+Predictors. Sixteen predictors are used (\cref{tab:predictors}): age and
+anthropometry, dietary intake, lifestyle behaviours, and ordinal socioeconomic and
+self-rated-health variables. Each predictor is additionally labelled with an
+actionability tier (immutable, constrained, actionable) used by the counterfactual
+recourse stage; household income is treated as immutable for recourse and is the
+equity stratum for the distributional analysis, not a lever.
+
+\begin{table}[ht]
+\centering
+\caption{Predictors and actionability tiers used by the classifier and the
+recourse stage.}
+\adjustbox{max width=\textwidth}{\begin{tabular}{llp{6.6cm}l} \toprule
+Group & Variable & Description & Tier \\ \midrule
+Demographic/anthropometric & age & Age (years) & immutable \\
+ & HE\_ht & Height (cm) & immutable \\
+ & HE\_BMI & Body mass index (kg/m$^2$) & constrained \\
+ & HE\_wc & Waist circumference (cm) & constrained \\
+ & HE\_wt & Body weight (kg) & constrained \\
+Dietary intake & N\_EN & Energy intake (kcal/day) & actionable \\
+ & N\_CHO & Carbohydrate intake (g/day) & actionable \\
+ & N\_SUGAR & Sugar intake (g/day) & actionable \\
+ & N\_CHOL & Cholesterol intake (mg/day) & actionable \\
+Lifestyle & sm\_presnt & Current smoker & actionable \\
+ & dr\_month & Monthly alcohol use & actionable \\
+ & pa\_aerobic & Meets aerobic-activity guideline & actionable \\
+ & L\_BR\_FQ & Breakfast frequency & actionable \\
+Socioeconomic/health & edu & Education level & immutable \\
+ & ho\_incm & Household income quartile & immutable \\
+ & D\_1\_1 & Self-rated health & immutable \\ \bottomrule
+\end{tabular}}
+\label{tab:predictors}
+\end{table}
+
+Algorithm selection. Seven algorithms were compared per sex: XGBoost,
+CatBoost, LightGBM, random forest, extremely randomised trees, a support-vector
+machine and a multilayer perceptron. The five tree ensembles were tuned by
+Bayesian optimisation (Optuna, TPE sampler) over 25 trials against three-fold
+cross-validated AUC on the training fold only; the SVM and perceptron used standard
+configurations. XGBoost was selected because its discrimination was statistically
+indistinguishable from the best competitor by a DeLong test and because it is
+natively compatible with the counterfactual-recourse method used downstream. The
+tuned hyperparameters were, for men, maximum depth~5, learning rate~0.022,
+423~trees, subsample~0.62, column-subsample~0.66, minimum child weight~9 and
+$\gamma=4.26$; and for women, maximum depth~4, learning rate~0.020, 353~trees,
+subsample~0.63, column-subsample~0.89, minimum child weight~1 and $\gamma=3.86$.
+
+Split and validation. Models were developed per sex on an 80/20 stratified
+train/test split (seed~42), with hyperparameters tuned on the training fold only.
+Held-out discrimination was AUC 0.772 (men) and 0.821 (women). The calibrated risk
+scores used throughout the distributional analysis are instead leak-free five-fold
+out-of-fold predictions on the full sample, which let every record enter the
+subgroup analysis without leakage; their discrimination is close to the held-out
+figures (out-of-fold AUC 0.775 men, 0.809 women). The direction of the small gap
+differs by sex (marginally higher for men, lower for women), which is the
+expected behaviour of a single held-out estimate relative to a cross-validated
+average rather than a systematic effect: the female held-out AUC of 0.821 sits at
+the upper end of the range a 20\% test split can produce, and the cross-validated
+average regularises toward the centre. Neither estimate affects the distributional
+findings, which depend on the rank ordering of predicted risk within each income
+stratum, not on the absolute AUC.
+
+Calibration. Predicted probabilities were calibrated by Platt scaling fitted
+on the out-of-fold logits. Calibration was assessed by Brier score and expected
+calibration error (ECE, ten bins) before and after scaling, overall
+(\cref{fig:calibration}) and within each income quartile (\cref{fig:reliability});
+subgroup ECE remains small throughout (men 0.012--0.028, women 0.006--0.017),
+locating the subgroup disparity in discrimination and error rates rather than
+calibration.
+
+\bibliographystyle{tfcad}
+\bibliography{refs_ihsc}
+
+\end{document}
